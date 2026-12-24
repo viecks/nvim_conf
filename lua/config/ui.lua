@@ -7,6 +7,13 @@ require('catppuccin').setup({
     fzf = true,
     mini = { enabled = true },
   },
+  custom_highlights = {
+    Visual = { bg = '#585b70', style = { 'bold' } },
+    VM_Cursor = { bg = '#585b70', style = { 'bold' } },
+    VM_Extend = { bg = '#6c7086', style = { 'bold' } },
+    VM_Insert = { bg = '#585b70', style = { 'bold' } },
+    VM_Mono = { bg = '#74c7ec', fg = '#11111b', style = { 'bold' } },
+  },
 })
 vim.cmd.colorscheme('catppuccin-mocha')
 

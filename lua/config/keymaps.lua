@@ -140,6 +140,19 @@ end
 map('n', L('wl'), toggle_qf('l'), 'Open location list')
 map('n', L('wq'), toggle_qf('c'), 'Open quickfix')
 
+-- Close quickfix/location-list window with Esc (in addition to :q)
+vim.api.nvim_create_autocmd('FileType', {
+  pattern = 'qf',
+  group = vim.api.nvim_create_augroup('ConfigQuickfixEsc', { clear = true }),
+  callback = function(args)
+    vim.keymap.set('n', '<Esc>', function()
+      if vim.fn.winnr('$') > 1 then
+        vim.cmd('close')
+      end
+    end, { buffer = args.buf, silent = true, desc = 'Close quickfix window' })
+  end,
+})
+
 -- Window / tmux navigation (replaces nvim-tmux-navigation)
 local tmux_dirs = { h = 'L', j = 'D', k = 'U', l = 'R' }
 local win_cmds = { h = 'wincmd h', j = 'wincmd j', k = 'wincmd k', l = 'wincmd l' }
