@@ -52,7 +52,7 @@ rm -rf '<config_dir>' && mv '<backup_path>' '<config_dir>'
 | `NVIM_VERSION` | `v0.13.0` | 官方 tarball 回退安装的 Neovim 版本 |
 | `NVIM_CONF_LSP` | `auto` | `--lsp` 的默认值 |
 
-`--lsp auto` 会安装 `lua-language-server`；仅在检测到 `go` 时安装 `gopls`，仅在检测到 `rustup` 时安装 `rust-analyzer`；不会自动安装 Go / Rust 工具链。`--lsp all` 会额外尝试通过包管理器安装缺失的 LSP。Nerd Font 与 Linux 剪贴板工具（`xclip` / `wl-clipboard`）只提示、不自动安装。
+`--lsp auto` 会安装 `lua-language-server`；仅在检测到 `go` 时安装 `gopls`，仅在检测到 `rustup` 时安装 `rust-analyzer`；不会自动安装 Go / Rust 工具链。`--lsp all` 会额外尝试通过包管理器安装缺失的 LSP。脚本结束时始终检查 `gopls` 与 `rust-analyzer`：缺失时输出 `WARN`、汇总到 `missing` 并打印安装步骤（包含先安装 Go / rustup 的提示），不影响配置与插件安装结果。Nerd Font 与 Linux 剪贴板工具（`xclip` / `wl-clipboard`）只提示、不自动安装。
 
 ### 平台说明
 

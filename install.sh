@@ -57,7 +57,10 @@ add_missing() {
   if [ -z "$MISSING_NOTES" ]; then
     MISSING_NOTES="$1"
   else
-    MISSING_NOTES="$MISSING_NOTES; $1"
+    case "; $MISSING_NOTES;" in
+      *"; $1;"*) ;;
+      *) MISSING_NOTES="$MISSING_NOTES; $1" ;;
+    esac
   fi
 }
 
@@ -216,6 +219,8 @@ if [ "$DRY_RUN" -eq 1 ]; then
   printf '  package manager: %s\n' "$PM"
   printf '  lua/nvim deps:   %s\n' "$(if [ "$NO_DEPS" -eq 1 ]; then echo skipped; else echo checked/installed as needed; fi)"
   printf '  lsp mode:        %s\n' "$LSP_MODE"
+  printf '  gopls:           %s\n' "$(command -v gopls 2>/dev/null || echo missing)"
+  printf '  rust-analyzer:   %s\n' "$(command -v rust-analyzer 2>/dev/null || echo missing)"
   printf '  neovim fallback: %s\n' "$NVIM_VERSION"
   exit 0
 fi
@@ -594,6 +599,28 @@ run_lsp_setup() {
   fi
 }
 
+# Warn (with copy-paste steps) if language servers that the config enables are still missing.
+check_missing_lsp() {
+  if ! have gopls; then
+    warn "gopls is not installed; Go LSP will not start."
+    add_missing "gopls"
+    printf '%s\n' '[nvim-conf] Install gopls:' >&2
+    if ! have go; then
+      printf '%s\n' '  install Go first: macOS: brew install go; Linux: use your package manager or https://go.dev/dl/' >&2
+    fi
+    printf '%s\n' '  GOBIN="$HOME/.local/bin" go install golang.org/x/tools/gopls@latest' '  export PATH="$HOME/.local/bin:$PATH"' >&2
+  fi
+  if ! have rust-analyzer; then
+    warn "rust-analyzer is not installed; Rust LSP will not start."
+    add_missing "rust-analyzer"
+    printf '%s\n' '[nvim-conf] Install rust-analyzer:' >&2
+    if ! have rustup; then
+      printf '%s\n' '  install rustup first: https://rustup.rs' >&2
+    fi
+    printf '%s\n' '  rustup component add rust-analyzer' '  export PATH="$HOME/.cargo/bin:$HOME/.local/bin:$PATH"' >&2
+  fi
+}
+
 # ---------- repository install / backup / replace ----------
 
 normalize_repo() {
@@ -816,6 +843,8 @@ install_plugins
 if [ "$NO_DEPS" -eq 0 ]; then
   run_lsp_setup
 fi
+
+check_missing_lsp
 
 printf '\n'
 log "Installation complete."
