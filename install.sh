@@ -3,6 +3,7 @@
 #
 # Usage:
 #   sh -c "$(curl -fsSL https://raw.githubusercontent.com/viecks/nvim_conf/main/install.sh)"
+#   sh -c "$(curl -fsSL https://raw.githubusercontent.com/viecks/nvim_conf/main/install.sh)" -- --update
 #
 # Environment:
 #   NVIM_CONF_REPO   Git repository URL (default: https://github.com/viecks/nvim_conf.git)
@@ -30,6 +31,7 @@ NVIM_CONF_DIR="${NVIM_CONF_DIR:-$DEFAULT_CONF_DIR}"
 FORCE=0
 NO_DEPS=0
 DRY_RUN=0
+UPDATE=0
 LSP_MODE="${NVIM_CONF_LSP:-auto}"
 
 BIN_DIR="$HOME/.local/bin"
@@ -73,7 +75,9 @@ Usage:
   install.sh [options]
 
 Options:
-  --force              Back up and replace an existing repo with local changes
+  --update             Update an existing git-managed config and sync plugins
+                       (fast-forward + autostash local changes; skips deps/LSP)
+  --force              Back up and replace an existing repo with local changes (install only)
   --no-deps            Skip system dependencies and LSP installation (config+plugins only)
   --lsp MODE           LSP installation: auto (default), all, none, or comma list (go,lua,rust)
   --dry-run            Print detected environment and planned actions, change nothing
@@ -114,6 +118,7 @@ choose_tmpdir
 
 while [ $# -gt 0 ]; do
   case "$1" in
+    --update) UPDATE=1 ;;
     --force) FORCE=1 ;;
     --no-deps) NO_DEPS=1 ;;
     --dry-run) DRY_RUN=1 ;;
@@ -128,6 +133,10 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
+
+if [ "$UPDATE" -eq 1 ] && [ "$FORCE" -eq 1 ]; then
+  die "--force cannot be combined with --update (update never discards local changes)"
+fi
 
 case "$LSP_MODE" in
   auto|all|none) ;;
@@ -212,6 +221,7 @@ fi
 
 if [ "$DRY_RUN" -eq 1 ]; then
   log "Dry run; no changes will be made."
+  printf '  mode:            %s\n' "$(if [ "$UPDATE" -eq 1 ]; then echo update; else echo install; fi)"
   printf '  config dir:      %s\n' "$NVIM_CONF_DIR"
   printf '  existing config: %s\n' "$(if [ -e "$NVIM_CONF_DIR" ] || [ -L "$NVIM_CONF_DIR" ]; then echo yes; else echo no; fi)"
   printf '  repo:            %s\n' "$NVIM_CONF_REPO"
@@ -749,6 +759,89 @@ install_config() {
   log "Installed config to $NVIM_CONF_DIR"
 }
 
+apply_target_commit() {
+  if [ "$branch_mode" -eq 1 ]; then
+    git -C "$NVIM_CONF_DIR" checkout -q -B "$NVIM_CONF_REF" "$target_commit" || return 1
+    git -C "$NVIM_CONF_DIR" branch --set-upstream-to="origin/$NVIM_CONF_REF" "$NVIM_CONF_REF" >/dev/null 2>&1 || true
+  else
+    git -C "$NVIM_CONF_DIR" reset --hard -q "$target_commit" || return 1
+  fi
+  return 0
+}
+
+update_config() {
+  [ -d "$NVIM_CONF_DIR/.git" ] || die "No git-managed config at $NVIM_CONF_DIR. Run the install command first to convert it."
+  if [ ! -f "$NVIM_CONF_DIR/init.lua" ] || [ ! -f "$NVIM_CONF_DIR/lua/config/plugins.lua" ] || [ ! -f "$NVIM_CONF_DIR/nvim-pack-lock.json" ]; then
+    die "Directory $NVIM_CONF_DIR is a git repo but does not look like nvim_conf; refusing to update."
+  fi
+  local_origin=$(git -C "$NVIM_CONF_DIR" config --get remote.origin.url 2>/dev/null || true)
+  [ -n "$local_origin" ] || die "Config repository has no origin remote; cannot update."
+  if [ "$(normalize_repo "$local_origin")" != "$(normalize_repo "$NVIM_CONF_REPO")" ]; then
+    log "Using configured origin $local_origin for update (NVIM_CONF_REPO differs)"
+  fi
+
+  log "Updating nvim_conf at $NVIM_CONF_DIR ($NVIM_CONF_REF)"
+  if ! fetch_ref "$NVIM_CONF_DIR"; then
+    die "Failed to fetch $NVIM_CONF_REF from $NVIM_CONF_REPO; existing config left unchanged."
+  fi
+
+  if git -C "$NVIM_CONF_DIR" show-ref --verify --quiet "refs/remotes/origin/$NVIM_CONF_REF"; then
+    target_ref="origin/$NVIM_CONF_REF"
+    branch_mode=1
+  else
+    target_ref="$NVIM_CONF_REF"
+    branch_mode=0
+  fi
+  target_commit=$(git -C "$NVIM_CONF_DIR" rev-parse --verify "$target_ref^{commit}" 2>/dev/null || true)
+  if [ -z "$target_commit" ]; then
+    target_commit=$(git -C "$NVIM_CONF_DIR" rev-parse --verify FETCH_HEAD 2>/dev/null || true)
+  fi
+  [ -n "$target_commit" ] || die "Cannot resolve $NVIM_CONF_REF in existing config repository."
+
+  current_commit=$(git -C "$NVIM_CONF_DIR" rev-parse HEAD 2>/dev/null || true)
+  [ -n "$current_commit" ] || die "Config repository has no HEAD commit."
+
+  if [ "$current_commit" = "$target_commit" ]; then
+    log "Config already at $(git -C "$NVIM_CONF_DIR" rev-parse --short HEAD); no config changes to apply."
+    return 0
+  fi
+
+  if git -C "$NVIM_CONF_DIR" merge-base --is-ancestor "$target_commit" HEAD 2>/dev/null; then
+    log "Local config HEAD is ahead of $NVIM_CONF_REF; no config changes to apply."
+    return 0
+  fi
+
+  if ! git -C "$NVIM_CONF_DIR" merge-base --is-ancestor HEAD "$target_commit" 2>/dev/null; then
+    die "Local config history has diverged from $NVIM_CONF_REF. Reconcile manually (e.g. git pull --rebase) or reinstall without --update."
+  fi
+
+  status=$(git -C "$NVIM_CONF_DIR" status --porcelain)
+  stashed=0
+  if [ -n "$status" ]; then
+    log "Local changes detected; stashing before update..."
+    git -C "$NVIM_CONF_DIR" stash push -u -m "nvim-conf update autostash" >/dev/null 2>&1 || die "Failed to stash local changes; config left unchanged."
+    stashed=1
+  fi
+
+  if ! apply_target_commit; then
+    if [ "$stashed" -eq 1 ]; then
+      warn "Failed to apply update; restoring stashed local changes"
+      git -C "$NVIM_CONF_DIR" stash pop >/dev/null 2>&1 || warn "Stash could not be restored automatically; check 'git -C $NVIM_CONF_DIR stash list'"
+    fi
+    die "Failed to update config repository."
+  fi
+  log "Config updated to $(git -C "$NVIM_CONF_DIR" rev-parse --short HEAD)"
+
+  if [ "$stashed" -eq 1 ]; then
+    if ! git -C "$NVIM_CONF_DIR" stash pop >/dev/null 2>&1; then
+      warn "Local changes conflict with the update."
+      git -C "$NVIM_CONF_DIR" status --short >&2 || true
+      die "Config updated, but local changes conflict. Resolve conflicts in $NVIM_CONF_DIR, then run ':NvimConfUpdate' or 'nvim --headless +qa'. Your original changes remain in the stash."
+    fi
+    log "Reapplied local changes"
+  fi
+}
+
 # ---------- plugins ----------
 
 CONF_PARENT=""
@@ -885,6 +978,22 @@ install_plugins() {
 }
 
 # ---------- main ----------
+
+if [ "$UPDATE" -eq 1 ]; then
+  have git || die "git is required to update the config."
+  ensure_nvim
+  update_config
+  install_plugins
+
+  printf '\n'
+  log "Update complete."
+  printf '  config:  %s (%s)\n' "$NVIM_CONF_DIR" "$(git -C "$NVIM_CONF_DIR" rev-parse --short HEAD)"
+  printf '  neovim:  %s (%s)\n' "$NVIM_BIN" "$("$NVIM_BIN" --version | head -n 1)"
+  if [ -n "$PACK_BACKUP_PATH" ]; then
+    printf '  plugins backup: %s\n' "$PACK_BACKUP_PATH"
+  fi
+  exit 0
+fi
 
 if [ "$NO_DEPS" -eq 0 ]; then
   ensure_git

@@ -41,20 +41,52 @@ rm -rf '<config_dir>' && mv '<backup_path>' '<config_dir>'
 
 ### 更新配置
 
-脚本安装后的配置目录是 git 仓库（默认 `main` 跟踪 `origin/main`），可直接手动更新：
+脚本安装后的配置目录是 git 仓库（默认 `main` 跟踪 `origin/main`）。更新会拉取最新配置、自动暂存并重新应用本地未提交修改，然后按 `nvim-pack-lock.json` 同步插件；不会重新安装系统依赖或 LSP。
+
+#### 命令行更新（推荐）
+
+```bash
+sh -c "$(curl -fsSL https://raw.githubusercontent.com/viecks/nvim_conf/main/install.sh)" -- --update
+```
+
+`sh -c` 需要 `--` 后面的 `--update` 才会把参数传给脚本。更新流程：
+
+- 校验 `$NVIM_CONF_DIR`（默认 `~/.config/nvim`）是 `nvim_conf` 的 git clone；否则报错并提示先执行安装命令
+- 以配置目录自身的 `origin` 仓库为准（`NVIM_CONF_REPO` 主要用于安装；若安装时用了自定义仓库，更新仍从该 origin 拉取）
+- `git fetch` 指定的 `NVIM_CONF_REF`（默认 `main`）
+- 快进到最新提交；本地有未提交修改时使用 `git stash` 暂存，更新后 `git stash pop` 自动合并
+- 如果本地修改与更新冲突，保留 stash 和冲突标记，脚本以非零退出并打印冲突文件；解决后执行 `:NvimConfUpdate` 或 `nvim --headless +qa`
+- 本地是干净的历史分叉（本地有提交）时不会强行覆盖，提示先手动 `git pull --rebase` 或重新安装
+- 通过 headless Neovim 安装/校验 `vim.pack` 插件（要求 Neovim ≥ 0.13，缺失时会尝试安装）
+- `--update` 不能和 `--force` 一起用；更新不会丢弃本地修改
+
+#### Vim 内更新
+
+启动 Neovim 后执行：
+
+```vim
+:NvimConfUpdate
+```
+
+或按 `<leader>mcu`（leader 是空格）。该命令异步运行当前配置目录下的 `install.sh --update`，完成后通过 `nvim-notify` 通知结果；等价于在 shell 执行上面的 `-- --update` 命令。首次使用前请确保已用脚本安装过配置（配置目录中存在 `install.sh`）；旧的非 git 配置目录需要先执行一次安装命令完成备份和转换。
+
+#### 手动 Git 更新（可选）
+
+也可以直接：
 
 ```bash
 git -C ~/.config/nvim pull --ff-only
 nvim --headless +qa   # 若 nvim-pack-lock.json 变化，同步插件
 ```
 
-有本地修改时 `pull --ff-only` 会拒绝覆盖；需要先提交/暂存，或重新运行安装脚本（默认检测到 dirty 会中止，`--force` 会先备份再替换）。
+`git pull --ff-only` 不会自动暂存本地修改，适合没有本地改动或已手动提交改动的场景。
 
 ### 参数与环境变量
 
 | 参数 / 变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `--force` | 关 | 备份并替换有本地修改/分叉历史的仓库目录 |
+| `--update` | 关 | 更新已有的 git 配置并同步插件；自动 stash/恢复本地修改，跳过系统依赖和 LSP |
+| `--force` | 关 | 备份并替换有本地修改/分叉历史的仓库目录（只能用于安装，不能与 `--update` 同用） |
 | `--no-deps` | 关 | 跳过系统依赖与 LSP，只拉配置并校验插件 |
 | `--lsp MODE` | `auto` | `auto`、`all`、`none`，或逗号列表 `go,lua,rust` |
 | `--dry-run` | 关 | 只打印检测结果与计划，不修改磁盘 |
@@ -99,7 +131,7 @@ go install golang.org/x/tools/gopls@latest         # Go
 rustup component add rust-analyzer                 # Rust
 ```
 
-插件安装到 `~/.local/share/nvim/site/pack/core/opt/`，无需手工复制；更新配置后重新运行安装脚本或 `git pull`；更新插件用 `:packupdate`（映射 `<leader>mdu`）。
+插件安装到 `~/.local/share/nvim/site/pack/core/opt/`，无需手工复制；更新配置用 `:NvimConfUpdate`（`<leader>mcu`）或 `install.sh --update`；只更新插件用 `:packupdate`（`<leader>mdu`）。
 
 ## 文件结构
 
@@ -111,6 +143,7 @@ lua/config/plugins.lua   # vim.pack 插件清单（8 个仓库）
 lua/config/ui.lua        # catppuccin / mini / trouble / blink.cmp / fzf-lua
 lua/config/lsp.lua       # 官方 LSP 配置、inlay hint、CursorHold 诊断浮窗
 lua/config/keymaps.lua   # leader 映射、fzf/trouble 入口、quickfix Esc、tmux 窗格导航
+lua/config/update.lua    # :NvimConfUpdate 命令（调用 install.sh --update）
 nvim-pack-lock.json      # 插件版本锁，首次启动自动安装
 ```
 

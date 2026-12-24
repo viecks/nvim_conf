@@ -91,6 +91,7 @@ map('n', L('gl'), fzf('git_commits'), 'Git history')
 -- Mini / System
 map('n', L('mh'), '<Cmd>lua MiniNotify.show_history()<CR>', 'Show notifications')
 map('n', L('mdu'), '<Cmd>packupdate<CR>', 'Update plugins (vim.pack)')
+map('n', L('mcu'), '<Cmd>NvimConfUpdate<CR>', 'Update config (git + plugins)')
 
 -- Search
 map('n', L('s"'), fzf('registers'), 'Search registers')
