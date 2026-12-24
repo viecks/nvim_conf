@@ -636,15 +636,29 @@ is_same_repo() {
   [ "$(normalize_repo "$url")" = "$(normalize_repo "$NVIM_CONF_REPO")" ]
 }
 
+fetch_ref() {
+  dir=$1
+  if git -C "$dir" fetch --quiet origin "refs/heads/$NVIM_CONF_REF:refs/remotes/origin/$NVIM_CONF_REF" 2>/dev/null; then
+    return 0
+  fi
+  if git -C "$dir" fetch --quiet origin "$NVIM_CONF_REF" 2>/dev/null; then
+    return 0
+  fi
+  git -C "$dir" fetch --quiet origin
+}
+
 clone_verified() {
   dest=$1
   rm -rf "$dest"
   git init -q "$dest" || return 1
   git -C "$dest" remote add origin "$NVIM_CONF_REPO" || return 1
-  if ! git -C "$dest" fetch --quiet origin "$NVIM_CONF_REF"; then
-    return 1
+  fetch_ref "$dest" || return 1
+  if git -C "$dest" show-ref --verify --quiet "refs/remotes/origin/$NVIM_CONF_REF"; then
+    git -C "$dest" checkout -q -B "$NVIM_CONF_REF" "origin/$NVIM_CONF_REF" || return 1
+    git -C "$dest" branch --set-upstream-to="origin/$NVIM_CONF_REF" "$NVIM_CONF_REF" >/dev/null 2>&1 || true
+  else
+    git -C "$dest" checkout -q --detach "$NVIM_CONF_REF" 2>/dev/null || git -C "$dest" checkout -q --detach FETCH_HEAD || return 1
   fi
-  git -C "$dest" checkout -q --detach FETCH_HEAD || return 1
   if [ ! -f "$dest/init.lua" ] || [ ! -f "$dest/nvim-pack-lock.json" ] || [ ! -f "$dest/lua/config/plugins.lua" ]; then
     warn "Repository does not look like nvim_conf (missing init.lua / lua/config/plugins.lua / nvim-pack-lock.json)"
     return 1
@@ -670,11 +684,23 @@ install_config() {
   if [ -e "$NVIM_CONF_DIR" ] || [ -L "$NVIM_CONF_DIR" ]; then
     if [ ! -L "$NVIM_CONF_DIR" ] && is_same_repo "$NVIM_CONF_DIR"; then
       log "Updating existing nvim_conf repository at $NVIM_CONF_DIR"
-      if ! git -C "$NVIM_CONF_DIR" fetch --quiet origin "$NVIM_CONF_REF"; then
+      if ! fetch_ref "$NVIM_CONF_DIR"; then
         die "Failed to fetch $NVIM_CONF_REF from $NVIM_CONF_REPO; existing config left unchanged."
       fi
+      if git -C "$NVIM_CONF_DIR" show-ref --verify --quiet "refs/remotes/origin/$NVIM_CONF_REF"; then
+        target_ref="origin/$NVIM_CONF_REF"
+        branch_mode=1
+      else
+        target_ref="$NVIM_CONF_REF"
+        branch_mode=0
+      fi
+      target_commit=$(git -C "$NVIM_CONF_DIR" rev-parse --verify "$target_ref^{commit}" 2>/dev/null || true)
+      if [ -z "$target_commit" ]; then
+        target_commit=$(git -C "$NVIM_CONF_DIR" rev-parse --verify FETCH_HEAD 2>/dev/null || true)
+      fi
+      [ -n "$target_commit" ] || die "Cannot resolve $NVIM_CONF_REF in existing config repository."
       status=$(git -C "$NVIM_CONF_DIR" status --porcelain)
-      if [ -n "$status" ] || ! git -C "$NVIM_CONF_DIR" merge-base --is-ancestor HEAD FETCH_HEAD 2>/dev/null; then
+      if [ -n "$status" ] || ! git -C "$NVIM_CONF_DIR" merge-base --is-ancestor HEAD "$target_commit" 2>/dev/null; then
         if [ "$FORCE" -ne 1 ]; then
           printf '%s\n' "$status" >&2
           die "Existing config repo has local changes or diverged history. Commit/stash them, or rerun with --force to back up and replace."
@@ -682,7 +708,12 @@ install_config() {
         log "--force: existing repo will be backed up and replaced with a clean copy"
         # fall through to backup + fresh clone
       else
-        git -C "$NVIM_CONF_DIR" reset --hard -q FETCH_HEAD || die "Failed to update existing config repository."
+        if [ "$branch_mode" -eq 1 ]; then
+          git -C "$NVIM_CONF_DIR" checkout -q -B "$NVIM_CONF_REF" "$target_commit" || die "Failed to update existing config repository."
+          git -C "$NVIM_CONF_DIR" branch --set-upstream-to="origin/$NVIM_CONF_REF" "$NVIM_CONF_REF" >/dev/null 2>&1 || true
+        else
+          git -C "$NVIM_CONF_DIR" reset --hard -q "$target_commit" || die "Failed to update existing config repository."
+        fi
         log "Config repository updated to $(git -C "$NVIM_CONF_DIR" rev-parse --short HEAD)"
         return 0
       fi

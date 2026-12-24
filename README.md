@@ -14,6 +14,7 @@ sh -c "$(curl -fsSL https://raw.githubusercontent.com/viecks/nvim_conf/main/inst
 - 安装或升级 Neovim ≥ 0.13；优先包管理器，否则下载官方 release tarball 到 `~/.local/opt` 并软链到 `~/.local/bin`
 - 安装 `fzf`（包管理器或 GitHub release 回退）
 - 克隆配置到 `$XDG_CONFIG_HOME/nvim`（默认 `~/.config/nvim`）；已有配置先备份再替换
+- 安装后的配置目录是 git 仓库：`NVIM_CONF_REF` 为分支（默认 `main`）时检出同名本地分支并跟踪 `origin/<ref>`；tag/commit 时使用 detached HEAD
 - 首次启动 headless Neovim，按 `nvim-pack-lock.json` 安装 8 个锁定插件并校验 revision
 - 按 `--lsp` 参数安装 LSP 二进制（默认 `auto`）
 - 不修改 shell rc，不安装 git hooks；仅管理 `site/pack/core` 插件目录，其他数据目录不触碰（旧插件包会被移出 packpath 备份，见下文）
@@ -37,6 +38,17 @@ export PATH="$HOME/.local/bin:$PATH"
 ```bash
 rm -rf '<config_dir>' && mv '<backup_path>' '<config_dir>'
 ```
+
+### 更新配置
+
+脚本安装后的配置目录是 git 仓库（默认 `main` 跟踪 `origin/main`），可直接手动更新：
+
+```bash
+git -C ~/.config/nvim pull --ff-only
+nvim --headless +qa   # 若 nvim-pack-lock.json 变化，同步插件
+```
+
+有本地修改时 `pull --ff-only` 会拒绝覆盖；需要先提交/暂存，或重新运行安装脚本（默认检测到 dirty 会中止，`--force` 会先备份再替换）。
 
 ### 参数与环境变量
 
