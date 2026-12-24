@@ -53,8 +53,6 @@ require('mini.clue').setup({
   },
   triggers = {
     { mode = 'n', keys = '<Leader>' },
-    { mode = 'n', keys = '[' },
-    { mode = 'n', keys = ']' },
     { mode = 'n', keys = 'g' },
     { mode = 'x', keys = 'g' },
     { mode = 'n', keys = "'" },
