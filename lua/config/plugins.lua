@@ -10,4 +10,5 @@ vim.pack.add({
   { src = gh('Saghen/blink.lib') },
   { src = gh('Saghen/blink.cmp') },
   { src = gh('neovim/nvim-lspconfig') },
+  { src = gh('mg979/vim-visual-multi') },
 })

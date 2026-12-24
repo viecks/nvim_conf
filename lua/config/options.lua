@@ -1,6 +1,13 @@
 vim.g.mapleader = ' '
 vim.g.maplocalleader = ' '
 
+-- vim-visual-multi: vim-multiple-cursors style <C-n>/<C-x>
+vim.g.VM_maps = {
+  ['Find Under'] = '<C-n>',
+  ['Find Subword Under'] = '<C-n>',
+  ['Skip Region'] = '<C-x>',
+}
+
 -- Editing (migrated from old config)
 vim.opt.smartindent = true
 vim.opt.shiftwidth = 4

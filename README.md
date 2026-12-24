@@ -6,8 +6,8 @@
 
 ```
 init.lua                 # 入口，依次加载 5 个模块
-lua/config/options.lua   # 基础选项、诊断浮窗设置
-lua/config/plugins.lua   # vim.pack 插件清单（7 个仓库）
+lua/config/options.lua   # 基础选项、诊断浮窗、vim-visual-multi 键位
+lua/config/plugins.lua   # vim.pack 插件清单（8 个仓库）
 lua/config/ui.lua        # catppuccin / mini / trouble / blink.cmp / fzf-lua
 lua/config/lsp.lua       # 官方 LSP 配置、inlay hint、CursorHold 诊断浮窗
 lua/config/keymaps.lua   # leader 映射、fzf/trouble 入口、tmux 窗格导航
@@ -53,7 +53,7 @@ mkdir -p ~/.config && tar xzf nvim-config.tgz -C ~/.config
 ### 4. 首次启动
 
 ```bash
-nvim --headless +qa   # 按 nvim-pack-lock.json 自动安装 7 个插件
+nvim --headless +qa   # 按 nvim-pack-lock.json 自动安装 8 个插件
 nvim                  # 正常使用
 ```
 
@@ -69,8 +69,9 @@ nvim --headless +qa
 - `:checkhealth vim.lsp` 无 error
 - 打开 `.go` / `.lua` / `.rs` 后 `:lua =vim.lsp.get_clients({bufnr=0})` 能看到对应 client
 - 输入函数名出现补全菜单，`<CR>` / `<Tab>` 接受；接受后自动弹签名浮窗；诊断长消息在光标停留（`updatetime=300`）时以圆角浮窗显示
+- 多光标（vim-visual-multi）：光标放到词上按 `<C-n>` 选中并追加下一个匹配，`<C-x>` 跳过当前匹配，`c` 修改全部选区，`Esc` 退出
 
-## 插件（7 个，由 vim.pack + lock 管理）
+## 插件（8 个仓库，由 vim.pack + lock 管理）
 
 - echasnovski/mini.nvim（basics / icons / notify / statusline / clue）
 - catppuccin/nvim
@@ -78,6 +79,7 @@ nvim --headless +qa
 - ibhagwan/fzf-lua
 - Saghen/blink.cmp + Saghen/blink.lib
 - neovim/nvim-lspconfig（仅作为 `lsp/*.lua` 配置仓库）
+- mg979/vim-visual-multi（多光标；`options.lua` 中把 Skip Region 映射为 `<C-x>`，Find Under 为 `<C-n>`）
 
 ## 卸载
 
