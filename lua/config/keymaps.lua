@@ -33,12 +33,6 @@ local files_bufdir = function()
   require('fzf-lua').files({ cwd = dir })
 end
 
-local trouble = function(args)
-  return function()
-    vim.cmd('Trouble ' .. args)
-  end
-end
-
 -- Frequently used
 map('n', L(' '), fzf('live_grep'), 'Live grep')
 map('n', L(','), fzf('buffers'), 'Switch buffer')
@@ -62,10 +56,10 @@ map('n', L('cs'), lsp_call(fzf('lsp_document_symbols')), 'Symbols (current)')
 map('n', L('cS'), lsp_call(fzf('lsp_live_workspace_symbols')), 'Symbols (all)')
 map('n', L('cy'), lsp_call(fzf('lsp_typedefs')), 'Goto type definition')
 
--- Trouble (diagnostics / symbols sidebar)
-map('n', L('xx'), trouble('diagnostics toggle'), 'Diagnostics (Trouble)')
-map('n', L('xX'), trouble('diagnostics toggle filter.buf=0'), 'Diagnostics buffer (Trouble)')
-map('n', L('xs'), trouble('symbols toggle focus=false'), 'Symbols (Trouble)')
+-- Diagnostics / symbols (fzf-lua)
+map('n', L('xx'), fzf('diagnostics_workspace'), 'Diagnostics workspace')
+map('n', L('xX'), fzf('diagnostics_document'), 'Diagnostics buffer')
+map('n', L('xs'), lsp_call(fzf('lsp_document_symbols')), 'Symbols (current)')
 
 -- Buffer
 map('n', L('ba'), '<Cmd>b#<CR>', 'Alternate buffer')

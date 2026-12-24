@@ -3,7 +3,6 @@ require('catppuccin').setup({
   flavour = 'mocha',
   integrations = {
     blink_cmp = true,
-    trouble = true,
     fzf = true,
     mini = { enabled = true },
   },
@@ -49,7 +48,7 @@ require('mini.clue').setup({
     { mode = 'n', keys = '<leader>s', desc = '+Search' },
     { mode = 'n', keys = '<leader>q', desc = '+Quit' },
     { mode = 'n', keys = '<leader>w', desc = '+Window' },
-    { mode = 'n', keys = '<leader>x', desc = '+Trouble' },
+    { mode = 'n', keys = '<leader>x', desc = '+Diagnostics' },
   },
   triggers = {
     { mode = 'n', keys = '<Leader>' },
@@ -72,9 +71,6 @@ require('mini.clue').setup({
     config = { width = 'auto' },
   },
 })
-
--- LSP list UI
-require('trouble').setup({})
 
 -- Completion (VSCode-like: super-tab)
 require('blink.cmp').setup({

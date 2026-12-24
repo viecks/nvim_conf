@@ -1,6 +1,6 @@
 # Neovim 配置（轻量 / 官方 LSP）
 
-基于 Neovim 0.13 的轻量配置：插件用内置 `vim.pack` + 锁文件管理，LSP 用官方 `vim.lsp.config` / `vim.lsp.enable`，展示层为 trouble.nvim + fzf-lua + blink.cmp，多光标为 vim-visual-multi，视觉基座为 catppuccin + mini.nvim。
+基于 Neovim 0.13 的轻量配置：插件用内置 `vim.pack` + 锁文件管理，LSP 用官方 `vim.lsp.config` / `vim.lsp.enable`，展示层为 fzf-lua + blink.cmp，多光标为 vim-visual-multi，视觉基座为 catppuccin + mini.nvim。
 
 ## 快速安装（macOS / Linux）
 
@@ -15,7 +15,7 @@ sh -c "$(curl -fsSL https://raw.githubusercontent.com/viecks/nvim_conf/main/inst
 - 安装 `fzf`（包管理器或 GitHub release 回退）
 - 克隆配置到 `$XDG_CONFIG_HOME/nvim`（默认 `~/.config/nvim`）；已有配置先备份再替换
 - 安装后的配置目录是 git 仓库：`NVIM_CONF_REF` 为分支（默认 `main`）时检出同名本地分支并跟踪 `origin/<ref>`；tag/commit 时使用 detached HEAD
-- 首次启动 headless Neovim，按 `nvim-pack-lock.json` 安装 8 个锁定插件并校验 revision
+- 首次启动 headless Neovim，按 `nvim-pack-lock.json` 安装 7 个锁定插件并校验 revision
 - 按 `--lsp` 参数安装 LSP 二进制（默认 `auto`）
 - 不修改 shell rc，不安装 git hooks；仅管理 `site/pack/core` 插件目录，其他数据目录不触碰（旧插件包会被移出 packpath 备份，见下文）
 
@@ -113,7 +113,7 @@ nvim --headless +qa   # 若 nvim-pack-lock.json 变化，同步插件
 
 ```bash
 git clone https://github.com/viecks/nvim_conf.git ~/.config/nvim
-nvim --headless +qa   # 按 nvim-pack-lock.json 自动安装 8 个插件
+nvim --headless +qa   # 按 nvim-pack-lock.json 自动安装 7 个插件
 nvim
 ```
 
@@ -137,12 +137,12 @@ rustup component add rust-analyzer                 # Rust
 
 ```
 install.sh               # 一键安装 / 备份替换脚本（macOS / Linux）
-init.lua                 # 入口，依次加载 5 个模块
+init.lua                 # 入口，依次加载 6 个模块
 lua/config/options.lua   # 基础选项、诊断浮窗、vim-visual-multi 键位
-lua/config/plugins.lua   # vim.pack 插件清单（8 个仓库）
-lua/config/ui.lua        # catppuccin / mini / trouble / blink.cmp / fzf-lua
+lua/config/plugins.lua   # vim.pack 插件清单（7 个仓库）
+lua/config/ui.lua        # catppuccin / mini / blink.cmp / fzf-lua
 lua/config/lsp.lua       # 官方 LSP 配置、inlay hint、CursorHold 诊断浮窗
-lua/config/keymaps.lua   # leader 映射、fzf/trouble 入口、quickfix Esc、tmux 窗格导航
+lua/config/keymaps.lua   # leader 映射、fzf 入口、quickfix Esc、tmux 窗格导航
 lua/config/update.lua    # :NvimConfUpdate 命令（调用 install.sh --update）
 nvim-pack-lock.json      # 插件版本锁，首次启动自动安装
 ```
@@ -160,11 +160,10 @@ nvim --headless +qa
 - 多光标（vim-visual-multi）：光标放到词上按 `<C-n>` 选中并追加下一个匹配，`<C-x>` 跳过当前匹配，`c` 修改全部选区，`Esc` 退出
 - quickfix / location list 窗口按 `<Esc>` 关闭（也可 `:q`）
 
-## 插件（8 个仓库，由 vim.pack + lock 管理）
+## 插件（7 个仓库，由 vim.pack + lock 管理）
 
 - echasnovski/mini.nvim（basics / icons / notify / statusline / clue）
 - catppuccin/nvim
-- folke/trouble.nvim
 - ibhagwan/fzf-lua
 - Saghen/blink.cmp + Saghen/blink.lib
 - neovim/nvim-lspconfig（仅作为 `lsp/*.lua` 配置仓库）
