@@ -16,7 +16,7 @@ sh -c "$(curl -fsSL https://raw.githubusercontent.com/viecks/nvim_conf/main/inst
 - 克隆配置到 `$XDG_CONFIG_HOME/nvim`（默认 `~/.config/nvim`）；已有配置先备份再替换
 - 首次启动 headless Neovim，按 `nvim-pack-lock.json` 安装 8 个锁定插件并校验 revision
 - 按 `--lsp` 参数安装 LSP 二进制（默认 `auto`）
-- 不修改 shell rc，不安装 git hooks，不触碰 `~/.local/share/nvim` / `~/.local/state/nvim` 等数据目录
+- 不修改 shell rc，不安装 git hooks；仅管理 `site/pack/core` 插件目录，其他数据目录不触碰（旧插件包会被移出 packpath 备份，见下文）
 
 如果安装脚本把可执行文件放到 `~/.local/bin`（常见于没有包管理器、版本过旧或剪贴板工具缺失的场景），请确保该目录在 `PATH` 中：
 
@@ -31,6 +31,7 @@ export PATH="$HOME/.local/bin:$PATH"
 - 目标是本仓库的干净 clone：`git fetch` 后更新到 `NVIM_CONF_REF`，不产生备份。
 - 目标是本仓库但有本地修改或分叉历史：默认中止并保留原状；加 `--force` 时先整体备份再替换。
 - 备份名已存在时自动追加 `-1`、`-2` 等后缀，不覆盖旧备份。
+- 旧配置遗留在对应数据目录 `site/pack/` 下、除 `core` 以外的插件包（例如旧 mini.deps 使用的 `deps` 包）会移动到 `site/pack/../backups/pack-<时间戳>/`，避免 `pack/*/start/*` 自动加载旧插件（如旧版 mini.nvim）并遮蔽新插件或产生兼容性警告；结果会打印 `plugins backup` 路径。
 - 脚本会打印恢复命令，格式为：
 
 ```bash

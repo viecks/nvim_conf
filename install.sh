@@ -37,6 +37,7 @@ PATH_HAS_LOCAL_BIN=0
 TMP_DIR=""
 STAGE_DIR=""
 BACKUP_PATH=""
+PACK_BACKUP_PATH=""
 MISSING_NOTES=""
 APT_UPDATED=0
 
@@ -724,6 +725,36 @@ CONF_APP=""
 prepare_nvim_env() {
   CONF_PARENT=$(dirname "$NVIM_CONF_DIR")
   CONF_APP=$(basename "$NVIM_CONF_DIR")
+  CONF_DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/$CONF_APP"
+}
+
+# Move plugin packages from older setups (e.g. mini.deps' "deps" pack) out of
+# site/pack. Neovim auto-loads pack/*/start/*, so stale packs such as an old
+# mini.nvim could shadow core plugins and trigger deprecation/conflict warnings.
+backup_legacy_packs() {
+  pack_root="$CONF_DATA_DIR/site/pack"
+  [ -d "$pack_root" ] || return 0
+  pack_backup_dest=""
+  for pack_entry in "$pack_root"/*; do
+    [ -e "$pack_entry" ] || [ -L "$pack_entry" ] || continue
+    pack_name=$(basename "$pack_entry")
+    [ "$pack_name" = "core" ] && continue
+    if [ -z "$pack_backup_dest" ]; then
+      pack_ts=$(date +%Y%m%d-%H%M%S)
+      pack_backup_dest="$CONF_DATA_DIR/backups/pack-$pack_ts"
+      pack_idx=1
+      while [ -e "$pack_backup_dest" ]; do
+        pack_backup_dest="$CONF_DATA_DIR/backups/pack-$pack_ts-$pack_idx"
+        pack_idx=$((pack_idx + 1))
+      done
+      mkdir -p "$pack_backup_dest" || die "Cannot create plugin backup directory: $pack_backup_dest"
+    fi
+    mv "$pack_entry" "$pack_backup_dest/$pack_name" || die "Failed to move legacy plugin package: $pack_entry"
+    warn "Moved legacy plugin package '$pack_name' out of packpath to $pack_backup_dest/$pack_name"
+  done
+  if [ -n "$pack_backup_dest" ]; then
+    PACK_BACKUP_PATH="$pack_backup_dest"
+  fi
 }
 
 nvim_run() {
@@ -799,6 +830,7 @@ LUA
 
 install_plugins() {
   prepare_nvim_env
+  backup_legacy_packs
   log "Installing plugins via vim.pack (headless Neovim)..."
   if ! nvim_run --headless +qa; then
     die "Neovim headless startup failed while installing plugins. Fix the error above and rerun the installer."
@@ -853,6 +885,9 @@ printf '  neovim:  %s (%s)\n' "$NVIM_BIN" "$("$NVIM_BIN" --version | head -n 1)"
 if [ -n "$BACKUP_PATH" ]; then
   printf '  backup:  %s\n' "$BACKUP_PATH"
   printf "  restore: rm -rf '%s' && mv '%s' '%s'\n" "$NVIM_CONF_DIR" "$BACKUP_PATH" "$NVIM_CONF_DIR"
+fi
+if [ -n "$PACK_BACKUP_PATH" ]; then
+  printf '  plugins backup: %s\n' "$PACK_BACKUP_PATH"
 fi
 if [ -n "$MISSING_NOTES" ]; then
   printf '  missing: %s\n' "$MISSING_NOTES"
