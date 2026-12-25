@@ -20,7 +20,7 @@ vim.cmd.colorscheme('catppuccin-mocha')
 require('mini.basics').setup({
   options = { extra_ui = false, win_borders = 'bold' },
   mappings = { windows = true, move_with_alt = true },
-  autocommands = { relnum_in_visual_mode = true },
+  autocommands = { relnum_in_visual_mode = false },
 })
 
 require('mini.icons').setup()
