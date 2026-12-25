@@ -38,7 +38,6 @@ map('n', L(' '), fzf('live_grep'), 'Live grep')
 map('n', L(','), fzf('buffers'), 'Switch buffer')
 map('n', 'H', '<Cmd>bprevious<CR>', 'Prev buffer')
 map('n', 'L', '<Cmd>bnext<CR>', 'Next buffer')
-map('n', 'gr', lsp_call(fzf('lsp_references')), 'References (LSP)')
 
 -- Code (LSP)
 map('n', L('ca'), lsp_call(vim.lsp.buf.code_action), 'Code action')

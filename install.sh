@@ -722,7 +722,7 @@ install_config() {
           git -C "$NVIM_CONF_DIR" checkout -q -B "$NVIM_CONF_REF" "$target_commit" || die "Failed to update existing config repository."
           git -C "$NVIM_CONF_DIR" branch --set-upstream-to="origin/$NVIM_CONF_REF" "$NVIM_CONF_REF" >/dev/null 2>&1 || true
         else
-          git -C "$NVIM_CONF_DIR" reset --hard -q "$target_commit" || die "Failed to update existing config repository."
+          git -C "$NVIM_CONF_DIR" checkout -q --detach "$target_commit" || die "Failed to update existing config repository."
         fi
         log "Config repository updated to $(git -C "$NVIM_CONF_DIR" rev-parse --short HEAD)"
         return 0
@@ -764,7 +764,7 @@ apply_target_commit() {
     git -C "$NVIM_CONF_DIR" checkout -q -B "$NVIM_CONF_REF" "$target_commit" || return 1
     git -C "$NVIM_CONF_DIR" branch --set-upstream-to="origin/$NVIM_CONF_REF" "$NVIM_CONF_REF" >/dev/null 2>&1 || true
   else
-    git -C "$NVIM_CONF_DIR" reset --hard -q "$target_commit" || return 1
+    git -C "$NVIM_CONF_DIR" checkout -q --detach "$target_commit" || return 1
   fi
   return 0
 }
@@ -863,6 +863,13 @@ backup_legacy_packs() {
     [ -e "$pack_entry" ] || [ -L "$pack_entry" ] || continue
     pack_name=$(basename "$pack_entry")
     [ "$pack_name" = "core" ] && continue
+    case "$pack_name" in
+      deps|deps.*) ;;
+      *)
+        log "Preserving non-core plugin package: $pack_name"
+        continue
+        ;;
+    esac
     if [ -z "$pack_backup_dest" ]; then
       pack_ts=$(date +%Y%m%d-%H%M%S)
       pack_backup_dest="$CONF_DATA_DIR/backups/pack-$pack_ts"
@@ -898,7 +905,9 @@ if not ok or type(lock) ~= "table" or type(lock.plugins) ~= "table" then
 end
 local opt = vim.fs.joinpath(vim.fn.stdpath("data"), "site", "pack", "core", "opt")
 local removed = 0
+local known = {}
 for name, spec in pairs(lock.plugins) do
+  known[name] = true
   local dir = opt .. "/" .. name
   if vim.fn.isdirectory(dir) == 1 then
     local res = vim.system({ "git", "-C", dir, "rev-parse", "HEAD" }, { text = true }):wait()
@@ -910,7 +919,21 @@ for name, spec in pairs(lock.plugins) do
     end
   end
 end
-print(string.format("Removed %d out-of-sync plugin(s)", removed))
+local ok_read, entries = pcall(vim.fn.readdir, opt)
+if ok_read then
+  for _, name in ipairs(entries) do
+    if not known[name] then
+      local dir = opt .. "/" .. name
+      local stat = vim.uv.fs_lstat(dir)
+      if stat and (stat.type == "directory" or stat.type == "link") then
+        print("Removing stale plugin not in lockfile: " .. name)
+        vim.fn.delete(dir, "rf")
+        removed = removed + 1
+      end
+    end
+  end
+end
+print(string.format("Removed %d out-of-sync or stale plugin(s)", removed))
 LUA
 }
 
@@ -928,8 +951,11 @@ end
 local opt = vim.fs.joinpath(vim.fn.stdpath("data"), "site", "pack", "core", "opt")
 local missing = {}
 local mismatch = {}
+local extra = {}
+local known = {}
 local checked = 0
 for name, spec in pairs(lock.plugins) do
+  known[name] = true
   checked = checked + 1
   local dir = opt .. "/" .. name
   if vim.fn.isdirectory(dir) == 0 then
@@ -942,9 +968,20 @@ for name, spec in pairs(lock.plugins) do
     end
   end
 end
-if #missing > 0 or #mismatch > 0 then
+local ok_read, entries = pcall(vim.fn.readdir, opt)
+if ok_read then
+  for _, name in ipairs(entries) do
+    if not known[name] then
+      local stat = vim.uv.fs_lstat(opt .. "/" .. name)
+      if stat and (stat.type == "directory" or stat.type == "link") then
+        table.insert(extra, name)
+      end
+    end
+  end
+end
+if #missing > 0 or #mismatch > 0 or #extra > 0 then
   io.stderr:write(
-    "Plugin verification failed: missing=[" .. table.concat(missing, ",") .. "] mismatch=[" .. table.concat(mismatch, ",") .. "]\n"
+    "Plugin verification failed: missing=[" .. table.concat(missing, ",") .. "] mismatch=[" .. table.concat(mismatch, ",") .. "] extra=[" .. table.concat(extra, ",") .. "]\n"
   )
   os.exit(1)
 end
@@ -964,7 +1001,7 @@ install_plugins() {
   write_verify_lua
 
   if ! nvim_run --headless -l "$TMP_DIR/verify_plugins.lua"; then
-    warn "Plugin state is out of sync with the lockfile; removing mismatched packages and retrying"
+    warn "Plugin state is out of sync with the lockfile; removing mismatched or stale packages and retrying"
     if ! nvim_run --headless -l "$TMP_DIR/sync_plugins.lua"; then
       die "Failed to clean out-of-sync plugins."
     fi
