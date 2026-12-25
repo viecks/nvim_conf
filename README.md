@@ -97,7 +97,7 @@ nvim --headless +qa   # 若 nvim-pack-lock.json 变化，同步插件
 | `NVIM_VERSION` | `v0.13.0` | 官方 tarball 回退安装的 Neovim 版本 |
 | `NVIM_CONF_LSP` | `auto` | `--lsp` 的默认值 |
 
-`--lsp auto` 会安装 `lua-language-server`；仅在检测到 `go` 时安装 `gopls`，仅在检测到 `rustup` 时安装 `rust-analyzer`；不会自动安装 Go / Rust 工具链。`--lsp all` 会额外尝试通过包管理器安装缺失的 LSP。脚本结束时始终检查 `gopls` 与 `rust-analyzer`：缺失时输出 `WARN`、汇总到 `missing` 并打印安装步骤（包含先安装 Go / rustup 的提示），不影响配置与插件安装结果。Nerd Font 与 Linux 剪贴板工具（`xclip` / `wl-clipboard`）只提示、不自动安装。
+`--lsp auto` 会安装 `lua-language-server`；仅在检测到 `go` 时安装 `gopls`，仅在检测到 `rustup` 时安装 `rust-analyzer`；不会自动安装 Go / Rust 工具链。`--lsp all` 会额外尝试通过包管理器安装缺失的 LSP。脚本结束时始终检查 `gopls` 与 `rust-analyzer`：缺失时输出 `WARN`、汇总到 `missing` 并打印安装步骤（包含先安装 Go / rustup 的提示），不影响配置与插件安装结果。同时检查 `blink.cmp` 的 Rust fuzzy 原生库；未构建时提示回退 Lua，并给出 Rust 工具链与构建命令。Nerd Font 与 Linux 剪贴板工具（`xclip` / `wl-clipboard`）只提示、不自动安装。
 
 ### 平台说明
 
@@ -135,7 +135,7 @@ rustup component add rust-analyzer                 # Rust
 
 ### 可选：启用 blink.cmp 的 Rust fuzzy matcher
 
-配置默认使用 `fuzzy = { implementation = 'prefer_rust' }`：已构建 Rust 原生库时使用 Rust，否则自动回退到 Lua，不影响补全功能。需要 Rust 工具链（`cargo`）时可手动构建一次：
+配置默认使用 `fuzzy = { implementation = 'prefer_rust' }`：已构建 Rust 原生库时使用 Rust，否则自动回退到 Lua，不影响补全功能。安装/更新脚本会在结束时检测原生库；缺失时会给出 `WARN` 和构建指引。需要 Rust 工具链（`cargo`）时可手动构建一次：
 
 ```bash
 nvim --headless +'lua require("blink.cmp").build():wait()' +qa

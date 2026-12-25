@@ -632,6 +632,20 @@ check_missing_lsp() {
   fi
 }
 
+# Check the optional blink.cmp native fuzzy matcher; Lua fallback works without it.
+check_rust_fuzzy() {
+  if nvim_run --headless +'lua local ok, cmp = pcall(require, "blink.cmp"); os.exit(ok and type(cmp.library_available) == "function" and cmp.library_available() and 0 or 1)' +qa >/dev/null 2>&1; then
+    return 0
+  fi
+  warn "blink.cmp Rust fuzzy matcher is not built; completion will fall back to Lua."
+  add_missing "blink.cmp rust fuzzy"
+  printf '%s\n' '[nvim-conf] Enable blink.cmp Rust fuzzy matcher:' >&2
+  if ! have cargo; then
+    printf '%s\n' '  install Rust toolchain (cargo): https://rustup.rs (macOS: brew install rust)' '  then restart shell or add $HOME/.cargo/bin to PATH' >&2
+  fi
+  printf '%s\n' "  nvim --headless +'lua require(\"blink.cmp\").build():wait()' +qa" >&2
+}
+
 # ---------- repository install / backup / replace ----------
 
 normalize_repo() {
@@ -1021,6 +1035,7 @@ if [ "$UPDATE" -eq 1 ]; then
   ensure_nvim
   update_config
   install_plugins
+  check_rust_fuzzy
 
   printf '\n'
   log "Update complete."
@@ -1028,6 +1043,9 @@ if [ "$UPDATE" -eq 1 ]; then
   printf '  neovim:  %s (%s)\n' "$NVIM_BIN" "$("$NVIM_BIN" --version | head -n 1)"
   if [ -n "$PACK_BACKUP_PATH" ]; then
     printf '  plugins backup: %s\n' "$PACK_BACKUP_PATH"
+  fi
+  if [ -n "$MISSING_NOTES" ]; then
+    printf '  missing: %s\n' "$MISSING_NOTES"
   fi
   exit 0
 fi
@@ -1054,6 +1072,7 @@ if [ "$NO_DEPS" -eq 0 ]; then
 fi
 
 check_missing_lsp
+check_rust_fuzzy
 
 printf '\n'
 log "Installation complete."
