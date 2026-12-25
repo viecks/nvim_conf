@@ -90,7 +90,7 @@ require('blink.cmp').setup({
     },
     window = { border = 'rounded' },
   },
-  fuzzy = { implementation = 'lua' },
+  fuzzy = { implementation = 'prefer_rust' },
   sources = { default = { 'lsp', 'path', 'snippets', 'buffer' } },
 })
 

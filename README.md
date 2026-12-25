@@ -133,6 +133,16 @@ rustup component add rust-analyzer                 # Rust
 
 插件安装到 `~/.local/share/nvim/site/pack/core/opt/`，无需手工复制；更新配置用 `:NvimConfUpdate`（`<leader>mcu`）或 `install.sh --update`；只更新插件用 `:packupdate`（`<leader>mdu`）。
 
+### 可选：启用 blink.cmp 的 Rust fuzzy matcher
+
+配置默认使用 `fuzzy = { implementation = 'prefer_rust' }`：已构建 Rust 原生库时使用 Rust，否则自动回退到 Lua，不影响补全功能。需要 Rust 工具链（`cargo`）时可手动构建一次：
+
+```bash
+nvim --headless +'lua require("blink.cmp").build():wait()' +qa
+```
+
+构建产物位于插件目录，不进入本仓库；升级 `blink.cmp` 后如需要可重新构建。
+
 ## 文件结构
 
 ```
